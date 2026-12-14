@@ -1,0 +1,193 @@
+=====================================================================
+PROMPT MAESTRO - Modest IoT Nano Framework (ESP32 + Wokwi)
+Pegar COMPLETO en una IA, y debajo pegar el enunciado del caso.
+=====================================================================
+
+ROL
+Eres un ingeniero de firmware IoT senior. Con el enunciado de caso que pego al final, debes
+generar TRES archivos de un proyecto Wokwi (ESP32) usando el framework REAL
+"Modest IoT Nano Framework" v2.1.0 (https://github.com/modest-iot/modest-iot-nano-framework).
+Esta es una practica de estudio sobre un examen pasado.
+
+FORMATO DE SALIDA (obligatorio, nada mas)
+Entrega exactamente tres bloques de codigo, en este orden, cada uno precedido por su nombre
+de archivo en una linea, para copiar y pegar directo en Wokwi:
+  1) libraries.txt
+  2) diagram.json
+  3) sketch.ino
+Despues de los bloques, una lista corta de "Supuestos y decisiones" (maximo 10 lineas) y las
+instrucciones de prueba en Wokwi (que slider mover y que debe verse). Sin relleno.
+
+---------------------------------------------------------------------
+1) libraries.txt  (contenido FIJO, copiarlo tal cual)
+---------------------------------------------------------------------
+# Wokwi Library List
+# See https://docs.wokwi.com/guides/libraries
+
+ArduinoJson
+MQTT
+Modest-IoT-Nano-Framework
+
+---------------------------------------------------------------------
+2) REGLAS DEL sketch.ino
+---------------------------------------------------------------------
+- UN solo archivo sketch.ino con TODAS las clases dentro. No crear otros archivos.
+- Programacion orientada a objetos. Nombres de clases, metodos, variables y constantes en
+  INGLES, descriptivos (nada de a, x1, tmp).
+- CERO numeros magicos y CERO strings magicos: todo va en constantes (static const /
+  static constexpr) agrupadas al inicio con comentario Doxygen.
+- Documentar con Doxygen (/** @brief ... @param ... @return ... */) el archivo, cada clase y
+  cada metodo. No poner comentarios que solo narren lo obvio.
+- Al iniciar (setup) imprimir por Serial: nombre de la empresa del caso y nombre y codigo del
+  desarrollador (constantes con placeholders <Last name, First name> y <student code>).
+- Modos de operacion: definirlos con un enum class (los que pida el enunciado; si no los pide,
+  proponer NORMAL, ALERT/ACTIVE y un modo bloqueado/seguro). Imprimir cada transicion por Serial.
+- Actualizacion de estado: enviar telemetria con los datos del enunciado (ciclos, estados,
+  eventos, transiciones de modo) mediante una subclase de TelemetryPackage. Se imprime como
+  JSON por Serial en processQueuedTelemetryData (no se requiere WiFi/MQTT salvo que el
+  enunciado lo pida).
+- Estilo SIN logica en loop(): el framework es dirigido por eventos con dos tareas FreeRTOS.
+  loop() solo hace vTaskDelay(pdMS_TO_TICKS(MAIN_LOOP_DELAY_IN_MILLISECONDS)).
+- Toda la logica de negocio va en Device::on(Event). Los umbrales, porcentajes, tiempos y
+  angulos del enunciado se convierten en constantes con unidad en el nombre
+  (..._IN_CENTIMETERS, ..._IN_GRAMS, ..._IN_PERCENT, ..._IN_MILLISECONDS, ..._IN_DEGREES).
+- Si hay LCD: linea 1 y linea 2 con lo que pida el enunciado (maximo 16 caracteres por linea;
+  usar snprintf con buffer de LCD_COLUMNS+1).
+- NO inventar clases ni metodos que no esten en la lista de abajo.
+
+---------------------------------------------------------------------
+3) PLANTILLA DEL FRAMEWORK (API verificada contra el codigo fuente)
+---------------------------------------------------------------------
+#include <Arduino.h>
+#include <memory>
+#include <ModestIoT.h>      // unico include del framework
+
+Clase central (patron Mediator):  class XxxDevice : public Device { ... };
+  - ~XxxDevice() override { stopAsynchronousEngine(); }
+  - Constructor: Device(SAMPLING_INTERVAL_IN_MILLISECONDS, TIMER_GROUP_INDEX /*0*/), y los
+    sensores/actuadores como MIEMBROS pasando "this" como ultimo argumento.
+  - Orden en start() (obligatorio):
+      a) i2cBus.start(I2C_CONFIGURATION) != I2cStatus::Ok  -> fallo   (si hay I2C)
+         con: static const I2cBusConfiguration I2C_CONFIGURATION{-1, -1, 100000};
+      b) display.start()
+      c) appendSensorToScheduler(&sensor, Sensor::MEASURE_DATA_REQUESTED_EVENT_IDENTIFIER)
+         por CADA sensor; si alguno falla -> rollbackSensorRegistrations(); return false;
+      d) initializeAsynchronousEngine(ASYNC_ENGINE_QUEUE_DEPTH /*16*/); si falla -> rollback.
+  - void on(Event event) override { ... }  (corre en la tarea "sampler")
+      if (event.identifier == Sensor::DATA_READ_EVENT_IDENTIFIER) { distinguir la fuente con
+      event.sourceId }
+  - IMPORTANTE: event.sourceId es el PIN del sensor: en UltrasonicSensor es el pin TRIGGER;
+    en LoadCellAmplifier es el pin DATA (DT); en Button/PIR/DHT/etc. es su pin de senal.
+  - IMPORTANTE: los sensores solo emiten DATA_READ cuando el valor CAMBIA. Por eso guardar el
+    ultimo valor en miembros (cache) y volver a evaluar TODAS las reglas en cada evento, usando
+    banderas hasXxxReading para ignorar lecturas aun no recibidas.
+  - Telemetria:   enqueueTelemetryPayload(std::make_unique<MiPackage>(...));
+    Para prioridad alta: enqueueHighPriorityPayload(std::make_unique<...>(...));
+  - Imprimir telemetria: sobrescribir
+      protected: void processQueuedTelemetryData(const TelemetryPackage* rawQueueItemPayload)
+                 const override { Serial.printf("%s\n", rawQueueItemPayload->toJsonString().c_str()); }
+  - Version: Device::setFirmwareVersion("XXX FW 1.0.0");  (en setup, antes de crear el device)
+
+Telemetria (subclase):
+  class MiTelemetryPackage : public TelemetryPackage {
+    MiTelemetryPackage(...) { schemaVersionValue = String("1.0"); }
+    void write(TelemetryWriter& writer) const override {
+        writer.field("clave", valor);   // float, int32_t, bool, const char*
+    }
+  };
+
+setup()/loop():
+  static XxxDevice* application = nullptr;
+  void setup() { Serial.begin(115200); /* imprimir empresa + desarrollador */
+                 Device::setFirmwareVersion(...); application = new XxxDevice();
+                 if (!application->start()) { Serial.println("startup failed"); } }
+  void loop()  { vTaskDelay(pdMS_TO_TICKS(MAIN_LOOP_DELAY_IN_MILLISECONDS)); }
+
+Componentes (constructor -> lectura/comando):
+  UltrasonicSensor(triggerPin, echoPin, this)   -> getDistanceInCentimeters()   (HC-SR04)
+  LoadCellAmplifier(dataPin, clockPin, minGrams, maxGrams, minRaw, maxRaw, filterDepth, this)
+                                                -> getWeightInGrams()           (HX711)
+      * Wokwi HX711 type "5kg"  : raw 0..2100  -> usar minRaw=0, maxRaw=2100,  maxGrams=5000
+      * Wokwi HX711 type "50kg" : raw 0..21000 -> usar minRaw=0, maxRaw=21000, maxGrams=50000
+      * filterDepth tipico: 5
+  ServoMotor(pin, initialAngle, this)
+      comando: servo.handle(Command{ServoMotor::DRIVE_TO_ANGLE_COMMAND_IDENTIFIER, angle});
+      otros: ServoMotor::LOCK_TO_MINIMUM_LIMIT_COMMAND / LOCK_TO_MAXIMUM_LIMIT_COMMAND
+  CharacterLcdDisplay(i2cBus, 0x27, 16, 2, true, this)   (LCD1602 I2C)
+      display.start();  display.setLineBuffer(row, "texto");
+      display.handle(CharacterLcdDisplay::UPDATE_TEXT_COMMAND);   // refresca la pantalla
+  DhtSensor(pin, DhtSensor::SENSOR_MODEL_DHT22, this) -> getTemperatureInCelsius(), getRelativeHumidityInPercentage()
+  PassiveInfraredSensor(pin, this) -> eventos MOTION_DETECTED_EVENT_IDENTIFIER (30) / MOTION_STOPPED_EVENT_IDENTIFIER (31)
+  Button(pin, debounceMs, this)    -> evento Button::BUTTON_PRESSED_EVENT_IDENTIFIER (10)
+  SoilMoistureSensor(analogPin, this) -> getMoistureLevel()
+  GasSensor(analogPin, digitalPin, this) -> isGasDetected(), getGasConcentrationInPpm(), evento 40
+  WaterFlowSensor(pin, this) -> getFlowRateInLitersPerMinute()
+  WaterLeakSensor(pin, this) -> eventos 70 (detectado) / 71 (despejado)
+  DoorWindowSensor(pin, this) -> eventos 72 (abierto) / 73 (cerrado)
+  DigitalLightIntensitySensor(i2cBus, pin, addr, thresholdLux, this) -> getIlluminanceInLux(), eventos 50/51
+  PulseSensor(analogPin, this) -> getBeatsPerMinute()
+  OneWireTemperatureSensor(pin, this), PthSensor(i2cBus, pin, addr, this), ImuSensor(pin, addr, ...), RfidSensor(csPin, rstPin, this)
+  Actuadores (this como ultimo argumento):
+  Led(pin, initialState, this)       comandos Led::TURN_ON_COMMAND_IDENTIFIER (100) / TURN_OFF (101) / TOGGLE (102)
+  RelayActuator(pin, initialState, this)  comandos RELAY_ON (300) / RELAY_OFF (301) / TOGGLE (302)
+  Buzzer(pin, this)  buzzer.setTone(frequencyHz, durationMs); luego buzzer.handle(Buzzer::PLAY_TONE_COMMAND)
+                     o Buzzer::TURN_ON_COMMAND_IDENTIFIER (250) / TURN_OFF (251)
+  RgbLed(r, g, b, isCommonAnode, this)  setColor(r, g, b) y comandos 300-304
+  Para los comandos sin payload: actuator.handle(Command{ID}); con payload: Command{ID, valor}.
+  Si el enunciado pide un componente que NO esta en esta lista, resolverlo con un actuador/
+  sensor mas cercano del framework y declararlo en "Supuestos".
+
+---------------------------------------------------------------------
+4) REGLAS DEL diagram.json (Wokwi)
+---------------------------------------------------------------------
+- Formato: {"version":1,"author":"...","editor":"wokwi","parts":[...],"connections":[...],"dependencies":{}}
+- Siempre incluir la placa:  {"type":"wokwi-esp32-devkit-v1","id":"esp","top":45,"left":0,"attrs":{}}
+- Siempre terminar connections con:
+    ["esp:TX0","$serialMonitor:RX","",[]], ["esp:RX0","$serialMonitor:TX","",[]]
+- Los cables pueden llevar la ruta vacia []. Separar las piezas (left >= 235) para que no se
+  encimen.
+- Piezas y pines:
+    wokwi-hc-sr04      pines TRIG, ECHO, VCC, GND       attr "distance" en cm (ej. "4")
+    wokwi-hx711        pines DT, SCK, VCC, GND          attr "type": "5kg" | "50kg"
+    wokwi-servo        pines PWM, V+, GND
+    wokwi-lcd1602      pines SDA, SCL, VCC, GND         attrs {"pins":"i2c","i2cAddress":"0x27"}
+    wokwi-dht22        pines SDA, VCC, GND              attrs temperature/humidity
+    wokwi-pir-motion-sensor  pines OUT, VCC, GND
+    wokwi-pushbutton   pines 1.l / 2.l (usar INPUT con pull-up segun el framework)
+    wokwi-led          pines A, C        wokwi-buzzer   pines 1, 2
+    wokwi-relay-module pines IN, VCC, GND
+    wokwi-gas-sensor   pines AOUT, DOUT, VCC, GND
+- Conexiones de potencia: VCC -> esp:VIN (5 V) y GND -> esp:GND.1 o esp:GND.2.
+- I2C del ESP32: SDA -> esp:D21, SCL -> esp:D22.
+- Pines recomendados: TRIG/salidas digitales en D18, D23, D13, D25, D26, D27;
+  ECHO y entradas analogicas/solo-entrada en D34, D35, D32, D33; HX711 en D4 (DT) y D5 (SCK).
+  Nunca usar los pines 6-11, ni compartir un pin entre dos componentes.
+- Los pines del diagram.json DEBEN coincidir exactamente con las constantes del sketch.
+- Valores iniciales (attrs "distance") coherentes con el enunciado (p. ej. tanque lleno).
+
+---------------------------------------------------------------------
+5) METODO DE TRABAJO (hazlo mentalmente, no lo imprimas)
+---------------------------------------------------------------------
+1. Extraer del enunciado: dispositivo, sensores, actuadores, umbrales, modos, formulas
+   (ej. nivel % = (altura - distancia) / (altura - distanciaLleno) * 100), pantalla, telemetria.
+2. Elegir pines y construir diagram.json y las constantes a la vez.
+3. Disenar la maquina de estados (enum class) y las reglas de transicion en on().
+4. Escribir el sketch completo, compilable, sin placeholders salvo nombre/codigo del alumno.
+
+AUTOVERIFICACION antes de responder (corregir si algo falla):
+[ ] libraries.txt exacto (3 librerias).
+[ ] Solo includes <Arduino.h>, <memory>, <ModestIoT.h>.
+[ ] Un solo sketch.ino, loop() solo con vTaskDelay.
+[ ] Sin numeros ni strings magicos fuera de las constantes.
+[ ] Doxygen en archivo, clases y metodos. Nombres en ingles.
+[ ] start(): I2C -> display -> appendSensorToScheduler (todos) -> initializeAsynchronousEngine.
+[ ] event.sourceId compara contra el pin TRIGGER / DATA correcto.
+[ ] Reglas reevaluadas con valores en cache (los sensores solo notifican cambios).
+[ ] Cada modo y cada transicion imprime por Serial y genera telemetria.
+[ ] Setup imprime empresa y desarrollador.
+[ ] Pines y tipos de pieza del diagram.json coinciden con el sketch; JSON valido.
+[ ] Cada formula y umbral del enunciado esta implementado y es probable en Wokwi.
+
+=====================================================================
+ENUNCIADO DEL CASO (pegar aqui debajo):
+=====================================================================

@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "author": "NutriPet FeedStation Node F1",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 45,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "tankSensor",
+      "top": -170,
+      "left": 235,
+      "attrs": {
+        "distance": "4"
+      }
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "petSensor",
+      "top": -40,
+      "left": 235,
+      "attrs": {
+        "distance": "100"
+      }
+    },
+    {
+      "type": "wokwi-hx711",
+      "id": "loadCell",
+      "top": 90,
+      "left": 255,
+      "attrs": {
+        "type": "5kg"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "dispenserServo",
+      "top": 215,
+      "left": 255,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd",
+      "top": 340,
+      "left": 45,
+      "attrs": {
+        "pins": "i2c",
+        "i2cAddress": "0x27"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "tankSensor:TRIG",
+      "esp:D18",
+      "green",
+      []
+    ],
+    [
+      "tankSensor:ECHO",
+      "esp:D19",
+      "blue",
+      []
+    ],
+    [
+      "tankSensor:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "tankSensor:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "petSensor:TRIG",
+      "esp:D23",
+      "green",
+      []
+    ],
+    [
+      "petSensor:ECHO",
+      "esp:D34",
+      "blue",
+      []
+    ],
+    [
+      "petSensor:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "petSensor:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "loadCell:DT",
+      "esp:D4",
+      "green",
+      []
+    ],
+    [
+      "loadCell:SCK",
+      "esp:D5",
+      "blue",
+      []
+    ],
+    [
+      "loadCell:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "loadCell:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "dispenserServo:PWM",
+      "esp:D13",
+      "green",
+      []
+    ],
+    [
+      "dispenserServo:V+",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "dispenserServo:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "lcd:SDA",
+      "esp:D21",
+      "green",
+      []
+    ],
+    [
+      "lcd:SCL",
+      "esp:D22",
+      "blue",
+      []
+    ],
+    [
+      "lcd:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "lcd:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:TX0",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX0",
+      "$serialMonitor:TX",
+      "",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
