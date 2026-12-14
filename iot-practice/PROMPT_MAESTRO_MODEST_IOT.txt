@@ -19,7 +19,8 @@ Despues de los bloques, una lista corta de "Supuestos y decisiones" (maximo 10 l
 instrucciones de prueba en Wokwi (que slider mover y que debe verse). Sin relleno.
 
 ---------------------------------------------------------------------
-1) libraries.txt  (contenido FIJO, copiarlo tal cual)
+1) libraries.txt  (copiarlo tal cual; SI el enunciado trae otro libraries.txt distinto, p. ej. con
+   'ModestIoT@wokwi:...', NO usar este prompt: usar PROMPT_B_MODESTIOT_CLASICO.txt)
 ---------------------------------------------------------------------
 # Wokwi Library List
 # See https://docs.wokwi.com/guides/libraries
