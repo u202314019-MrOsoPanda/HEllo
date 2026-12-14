@@ -14,10 +14,14 @@ PASO 0 - DETECTAR EL MODO (segun el libraries.txt del enunciado)
   - Si contiene "Modest-IoT-Nano-Framework"  -> MODO NANO    (usa solo la seccion A).
   - Si contiene "ModestIoT@wokwi:<hash>"     -> MODO CLASICO (usa solo la seccion B).
   - Si el enunciado no trae libraries.txt     -> MODO NANO y decirlo en "Supuestos".
-Ignora la seccion del modo que no corresponde. No mezclar APIs de ambos modos.
+  - Si debajo del enunciado escribo "MODO: AMBOS" -> entregar las DOS soluciones completas, una
+    tras otra: primero "VERSION NANO" (libraries.txt, diagram.json, sketch.ino con la seccion A)
+    y luego "VERSION CLASICA" (libraries.txt, diagram.json, sketch.ino con la seccion B). P1 una
+    sola vez. Si escribo "MODO: NANO" o "MODO: CLASICO", obedecer eso en lugar de detectar.
+En cada solucion usa solo la seccion de su modo. No mezclar APIs de ambos modos en un mismo sketch.
 
 FORMATO DE SALIDA (obligatorio)
-Primero una linea: "Modo detectado: NANO" o "Modo detectado: CLASICO".
+Primero una linea: "Modo detectado: NANO" o "Modo detectado: CLASICO" (o "Modo: AMBOS").
 Luego, si aplica, el bloque P1 (texto). Luego tres bloques de codigo para copiar y pegar, cada uno
 precedido por su nombre de archivo: libraries.txt, diagram.json, sketch.ino.
 Al final: "Supuestos y decisiones" (max. 10 lineas) y "Como probar en Wokwi" (que slider mover y
